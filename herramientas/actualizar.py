@@ -76,6 +76,20 @@ def ecb(codigo):
     return s
 
 
+def ecb_empalme(codigo):
+    viejo, nuevo = codigo.split("|")
+    partes = []
+    for c in (viejo, nuevo):
+        try:
+            partes.append(ecb(c))
+        except Exception:  # noqa: BLE001
+            pass
+    if not partes:
+        raise RuntimeError("ninguna de las dos series del BCE respondió")
+    s = pd.concat(partes)
+    return s[~s.index.duplicated(keep="last")].sort_index()
+
+
 def eurostat(codigo):
     tabla, filtro = codigo.split("?")
     r = get(f"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/{tabla}?{filtro}&format=JSON&lang=EN")
@@ -268,7 +282,7 @@ def main():
     def bajar(t):
         id_, fuente, cod = t
         try:
-            return id_, {"fred": fred, "ecb": ecb, "eurostat": eurostat}[fuente](cod), None
+            return id_, {"fred": fred, "ecb": ecb, "ecb_empalme": ecb_empalme, "eurostat": eurostat}[fuente](cod), None
         except Exception as ex:  # noqa: BLE001
             return id_, None, str(ex)[:200]
 

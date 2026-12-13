@@ -218,7 +218,7 @@ rutas['grafico'] = async (id) => {
   const d = await serie(id);
   let modo = m.trans === 'yoy' ? 'yoy' : 'nivel', log = false, rango = 0;
   const fuente = m.fuente === 'fred' ? `<a href="https://fred.stlouisfed.org/series/${m.codigo}" target="_blank" rel="noopener">FRED: ${m.codigo}</a>` :
-    m.fuente === 'ecb' ? `<a href="https://data.ecb.europa.eu/data/datasets/${m.codigo.split('/')[0]}/${m.codigo.replace('/', '.')}" target="_blank" rel="noopener">BCE: ${m.codigo}</a>` :
+    m.fuente === 'ecb_empalme' ? `BCE: ${esc(m.codigo.replace('|', ' + '))}` : m.fuente === 'ecb' ? `<a href="https://data.ecb.europa.eu/data/datasets/${m.codigo.split('/')[0]}/${m.codigo.replace('/', '.')}" target="_blank" rel="noopener">BCE: ${m.codigo}</a>` :
     m.fuente === 'oecd' ? 'OCDE (CLI, amplitud ajustada)' : m.fuente === 'eurostat' ? `Eurostat: ${esc(m.codigo)}` : 'Cálculo propio';
   app.innerHTML = `<p class="nota"><a href="#/graficos/${m.cat}">← ${esc(Object.fromEntries(CAT.categorias)[m.cat])}</a></p><h1>${esc(m.nombre)}</h1>
   <p class="sub">${esc(m.unidad)} · ${fecha(m.inicio)} – ${fecha(m.ultima)} · último: <b>${fmt(m.valor, 3)}</b> · Fuente: ${fuente}${m.nota ? '<br>' + esc(m.nota) : ''}</p>
@@ -334,7 +334,7 @@ rutas['metodologia'] = async () => {
   const ver = await json('verificacion.json').catch(() => null);
   app.innerHTML = `<div class="metodo"><h1>Metodología y fuentes</h1>
   <h2>Principios</h2><ul>
-  <li><b>Solo datos públicos y gratuitos</b>, descargados cada día a las 06:00 (hora de Madrid) por GitHub Actions: FRED (Fed de St. Louis), Banco Central Europeo, Eurostat, Banco Mundial, FMI DataMapper, OCDE y los datos de Robert Shiller (Yale).</li>
+  <li><b>Solo datos públicos y gratuitos</b>, descargados cada día a las 06:00 (hora de Madrid) por GitHub Actions: FRED (Fed de St. Louis), Banco Central Europeo, Banco Mundial, FMI DataMapper, OCDE y los datos de Robert Shiller (Yale).</li>
   <li><b>Nada se rellena</b>: si una fuente falla, la serie aparece como "no disponible" y se mantiene el resto.</li>
   <li><b>Métricas propias</b>: diseño, nombre y fórmulas de este observatorio. No reproducen ni pretenden reproducir métricas de terceros (por ejemplo, de Into The Cryptoverse o de Benjamin Cowen).</li>
   <li><b>Historia que crece</b>: además de la historia completa de cada fuente, cada día se guarda una foto de las puntuaciones propias y de los datos nuevos detectados (<a href="data/puntuaciones.csv">puntuaciones.csv</a>).</li></ul>

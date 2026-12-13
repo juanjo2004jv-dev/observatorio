@@ -17,11 +17,6 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -r herramientas/requisitos.txt
       - run: mkdir -p salida
-      - name: Descubrir claves del nuevo conjunto HICP del BCE
-        run: |
-          curl -sS --max-time 120 "https://data-api.ecb.europa.eu/service/data/HICP?lastNObservations=1&detail=serieskeysonly&format=csvdata" -o salida/hicp_claves.csv || true
-          head -c 600 salida/hicp_claves.csv; echo; grep -E "U2|ES" salida/hicp_claves.csv | grep -iE "ANR|RCH_A|ANNUAL" | head -40 || true
-          curl -sS --max-time 60 "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_manr?geo=EA&coicop=CP00&format=JSON&lang=EN&sinceTimePeriod=2025-10" | head -c 1500; echo
       - run: python herramientas/verificar.py --fase bajar --muestra muestra.json
       - run: python herramientas/actualizar.py --salida salida/data --historico salida/historico | tee salida/registro.txt
       - run: python herramientas/verificar.py --datos salida/data --muestra muestra.json | tee salida/verificacion.txt
