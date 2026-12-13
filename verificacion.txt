@@ -1,0 +1,19 @@
+OK  Último dato de WALCL · fuente 2026-12-09 = 6743107.0; publicado 2026-12-09 = 6743107.0
+OK  Último dato de RRPONTSYD · fuente 2026-12-11 = 0.376; publicado 2026-12-11 = 0.376
+OK  Último dato de WTREGEN · fuente 2026-12-09 = 867519.0; publicado 2026-12-09 = 867519.0
+OK  Último dato de DGS10 · fuente 2026-12-10 = 4.93; publicado 2026-12-10 = 4.93
+OK  Último dato de T10Y3M · fuente 2026-12-11 = 0.51; publicado 2026-12-11 = 0.51
+OK  Último dato de USPHCI · fuente 2026-10-01 = 150.42; publicado 2026-10-01 = 150.42
+OK  Último dato de CPIAUCSL · fuente 2026-11-01 = 337.196; publicado 2026-11-01 = 337.196
+OK  Último dato de PCEPI · fuente 2026-10-01 = 132.703; publicado 2026-10-01 = 132.703
+OK  Último dato de PPIACO · fuente 2026-10-01 = 293.921; publicado 2026-10-01 = 293.921
+OK  Último dato de T5YIE · fuente 2026-12-11 = 2.09; publicado 2026-12-11 = 2.09
+OK  Último dato de UNRATE · fuente 2026-11-01 = 4.0; publicado 2026-11-01 = 4.0
+OK  Último dato de U2RATE · fuente 2026-11-01 = 1.8; publicado 2026-11-01 = 1.8
+OK  IPC interanual · a mano 3.733 % vs publicado 3.733 % (2026-11-01); FRED pc1 3.733 %
+OK  Liquidez neta de la Fed · a mano 5,875.3 vs publicado 5,875.3 mm$ (2026-12-09)
+OK  Curva de tipos (hoy) · fecha 2026-12-10; 11 plazos coinciden
+OK  Días en el estado actual (10a−3m) · a mano 420 días (no invertida) vs publicado 420
+OK  Valores en rango plausible · todos dentro de rango
+OK  Series sin datos nuevos en 18 meses · ninguna
+Verificación: 18/18 correctas
