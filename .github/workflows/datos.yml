@@ -1,0 +1,91 @@
+name: Datos diarios y web
+
+# 06:00 hora de Madrid todo el año: se programa a las 04:00 y 05:00 UTC
+# y el primer paso descarta la ejecución que no cae a las 06 de Madrid.
+on:
+  schedule:
+    - cron: "0 4 * * *"
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["docs/**", "herramientas/**", ".github/workflows/datos.yml"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: datos
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      seguir: ${{ steps.hora.outputs.seguir }}
+    steps:
+      - name: Comprobar hora de Madrid
+        id: hora
+        run: |
+          H=$(TZ=Europe/Madrid date +%H)
+          echo "Hora Madrid: $H"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$H" != "06" ]; then echo "seguir=no" >> $GITHUB_OUTPUT; else echo "seguir=si" >> $GITHUB_OUTPUT; fi
+
+      - uses: actions/checkout@v4
+        if: steps.hora.outputs.seguir == 'si'
+
+      - name: Recuperar histórico propio (rama historico)
+        if: steps.hora.outputs.seguir == 'si'
+        run: |
+          if git ls-remote --exit-code --heads origin historico >/dev/null; then
+            git fetch --depth 1 origin historico
+            git worktree add historico origin/historico
+          else
+            mkdir historico
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.hora.outputs.seguir == 'si'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: herramientas/requisitos.txt
+
+      - name: Descargar datos y calcular métricas
+        if: steps.hora.outputs.seguir == 'si'
+        run: |
+          pip install -r herramientas/requisitos.txt
+          rm -rf sitio && cp -r docs sitio
+          python herramientas/verificar.py --fase bajar --muestra muestra.json
+          python herramientas/actualizar.py --salida sitio/data --historico historico
+          python herramientas/verificar.py --datos sitio/data --muestra muestra.json || echo "verificación con incidencias"
+
+      - name: Guardar histórico propio
+        if: steps.hora.outputs.seguir == 'si'
+        run: |
+          cd historico
+          [ -e .git ] || git init -q -b historico
+          git config user.name "observatorio-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Histórico $(TZ=Europe/Madrid date +%F)" || echo "sin cambios"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:historico
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.hora.outputs.seguir == 'si'
+        with:
+          path: sitio
+
+  publicar:
+    needs: actualizar
+    if: needs.actualizar.result == 'success' && needs.actualizar.outputs.seguir == 'si'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

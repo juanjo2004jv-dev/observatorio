@@ -1,0 +1,30 @@
+name: Prueba de descarga (ramas de desarrollo)
+# Ejecuta la descarga real y deja el resultado en la rama prueba-datos para revisarlo.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["herramientas/**", ".github/workflows/prueba.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r herramientas/requisitos.txt
+      - run: mkdir -p salida
+      - run: python herramientas/verificar.py --fase bajar --muestra muestra.json
+      - run: python herramientas/actualizar.py --salida salida/data --historico salida/historico | tee salida/registro.txt
+      - run: python herramientas/verificar.py --datos salida/data --muestra muestra.json | tee salida/verificacion.txt
+      - name: Publicar en prueba-datos
+        run: |
+          cd salida
+          git init -q -b prueba-datos
+          git config user.name "observatorio-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Prueba ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:prueba-datos

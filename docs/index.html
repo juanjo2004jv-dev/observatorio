@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Observatorio JJ · Macro</title>
+<meta name="description" content="Observatorio JJ: paneles macroeconómicos con datos públicos y gratuitos (FRED, BCE, Banco Mundial, FMI, OCDE, Shiller).">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='none' stroke='%2300a888' stroke-width='4'/><circle cx='16' cy='16' r='4' fill='%23338ced'/></svg>">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="cab">
+  <a class="marca" href="#/"><span class="logo"></span>Observatorio <b>JJ</b><small>macro</small></a>
+  <button class="menu-btn" aria-label="Menú" onclick="document.body.classList.toggle('menu-abierto')">☰</button>
+  <nav id="nav">
+    <a href="#/">Inicio</a>
+    <a href="#/recesion">Riesgo de recesión</a>
+    <a href="#/liquidez">Liquidez</a>
+    <a href="#/indicadores">Indicadores</a>
+    <a href="#/calendario">Calendario</a>
+    <a href="#/graficos">Gráficos</a>
+    <a href="#/curva">Curva de tipos</a>
+    <a href="#/mapas">Mapas</a>
+    <a href="#/sp500">S&amp;P 500</a>
+    <a href="#/metodologia">Metodología</a>
+  </nav>
+</header>
+<main id="app"><p class="cargando">Cargando datos…</p></main>
+<footer class="pie">
+  <span id="actualizado"></span>
+  <span>Datos públicos: FRED (Fed de St. Louis), BCE, Banco Mundial, FMI, OCDE, R. Shiller (Yale). Métricas propias documentadas en <a href="#/metodologia">Metodología</a>. No es asesoramiento financiero.</span>
+</footer>
+<script src="vendor/echarts.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
