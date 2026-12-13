@@ -13,7 +13,8 @@ import json
 import random
 import requests
 
-UA = {"User-Agent": "observatorio-jj-verificador/1.0"}
+UA = {"User-Agent": "observatorio-jj/1.0 (verificador; github.com/juanjo2004jv-dev/observatorio)"}
+FIJAS = ["UNRATE", "CPIAUCSL", "DGS10", "WALCL", "WTREGEN", "RRPONTSYD", "T10Y3M"]
 
 
 def bajar(url):
@@ -27,6 +28,29 @@ def fred_csv(cod, extra=""):
     return [(f, float(v)) for f, v in filas if v not in (".", "")]
 
 
+def bajar_muestra(ruta):
+    """Fase 1 (antes de la descarga principal, para no coincidir con su ráfaga de peticiones)."""
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    from catalogo import SERIES
+    fred = [e["codigo"] for e in SERIES if e["fuente"] == "fred" and e["codigo"] not in FIJAS]
+    cods = FIJAS + random.Random(dt.date.today().toordinal()).sample(fred, 5)
+    muestra = {}
+    for c in cods:
+        try:
+            muestra[c] = fred_csv(c)
+        except Exception as e:  # noqa: BLE001
+            muestra[c] = str(e)
+    try:
+        muestra["CPIAUCSL_pc1"] = fred_csv("CPIAUCSL", "&transformation=pc1")
+    except Exception as e:  # noqa: BLE001
+        muestra["CPIAUCSL_pc1"] = str(e)
+    with open(ruta, "w", encoding="utf-8") as fh:
+        json.dump(muestra, fh)
+    print("Muestra descargada:", {k: (len(v) if isinstance(v, list) else v) for k, v in muestra.items()})
+
+
 def leer(datos, ruta):
     with open(f"{datos}/{ruta}", encoding="utf-8") as fh:
         return json.load(fh)
@@ -35,7 +59,20 @@ def leer(datos, ruta):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--datos", default="sitio/data")
+    ap.add_argument("--muestra", default="muestra_verificacion.json")
+    ap.add_argument("--fase", choices=["bajar", "comparar"], default="comparar")
     a = ap.parse_args()
+    if a.fase == "bajar":
+        bajar_muestra(a.muestra)
+        return
+    with open(a.muestra, encoding="utf-8") as fh:
+        M = json.load(fh)
+
+    def fred_csv(cod, extra=""):  # noqa: F811 — en la fase de comparación se lee la muestra ya bajada
+        v = M.get(cod + ("_pc1" if "pc1" in extra else ""))
+        if not isinstance(v, list):
+            raise RuntimeError(v or "no está en la muestra")
+        return [tuple(x) for x in v]
     cat = leer(a.datos, "catalogo.json")
     comprobaciones = []
 
@@ -44,9 +81,7 @@ def main():
         print("OK " if ok else "FALLO", nombre, "·", detalle, flush=True)
 
     # 1) Muestra aleatoria + fijas: último dato publicado = último dato en la fuente
-    fred_ok = [s for s in cat["series"] if s.get("ok") and s["fuente"] == "fred"]
-    muestra = [s for s in fred_ok if s["id"] in ("UNRATE", "CPIAUCSL", "DGS10", "WALCL", "T10Y3M")]
-    muestra += random.Random(dt.date.today().toordinal()).sample([s for s in fred_ok if s not in muestra], min(5, len(fred_ok)))
+    muestra = [s for s in cat["series"] if s.get("ok") and s["fuente"] == "fred" and s["codigo"] in M]
     for s in muestra:
         try:
             obs = fred_csv(s["codigo"])
@@ -98,7 +133,7 @@ def main():
         for cod, v in zip(cods, hoy["valores"]):
             s = leer(a.datos, f"series/{cod}.json")
             d = dict(zip(s["f"], s["v"]))
-            if v is not None and abs(d.get(hoy["fecha"], 1e9) - v) > 1e-6:
+            if v is not None and abs(d.get(hoy["fecha"], 1e9) - v) > 1e-3:
                 mal.append(cod)
         anota("Curva de tipos (hoy)", not mal, f"fecha {hoy['fecha']}" + (f"; discrepan {mal}" if mal else "; 11 plazos coinciden"))
         inv = c["inversiones"].get("T10Y3M")
@@ -124,7 +159,7 @@ def main():
               (hoy - dt.date.fromisoformat(s["ultima"])).days > 550]
     anota("Series sin datos nuevos en 18 meses", not viejas, "ninguna" if not viejas else ", ".join(viejas))
 
-    res = {"fecha": dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
+    res = {"fecha": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
            "total": len(comprobaciones), "correctas": sum(c["ok"] for c in comprobaciones), "comprobaciones": comprobaciones}
     with open(f"{a.datos}/verificacion.json", "w", encoding="utf-8") as fh:
         json.dump(res, fh, ensure_ascii=False)

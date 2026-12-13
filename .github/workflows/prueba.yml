@@ -17,8 +17,9 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -r herramientas/requisitos.txt
       - run: mkdir -p salida
+      - run: python herramientas/verificar.py --fase bajar --muestra muestra.json
       - run: python herramientas/actualizar.py --salida salida/data --historico salida/historico | tee salida/registro.txt
-      - run: python herramientas/verificar.py --datos salida/data | tee salida/verificacion.txt
+      - run: python herramientas/verificar.py --datos salida/data --muestra muestra.json | tee salida/verificacion.txt
       - name: Publicar en prueba-datos
         run: |
           cd salida
