@@ -76,6 +76,21 @@ def ecb(codigo):
     return s
 
 
+def eurostat(codigo):
+    tabla, filtro = codigo.split("?")
+    r = get(f"https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/{tabla}?{filtro}&format=JSON&lang=EN")
+    j = r.json()
+    tiempo = j["dimension"]["time"]["category"]["index"]  # {"1997-01": 0, ...}
+    inv = {v: k for k, v in tiempo.items()}
+    vals = {inv[int(k) % len(inv)]: v for k, v in j["value"].items()}
+    s = pd.Series(vals)
+    s.index = pd.to_datetime([k.replace("M", "-") + "-01" if "M" in k else k + "-01" for k in s.index])
+    s = s.sort_index().dropna()
+    if s.empty:
+        raise RuntimeError("serie vacía")
+    return s
+
+
 def wb(codigo):
     r = get(f"https://api.worldbank.org/v2/country/all/indicator/{codigo}?format=json&per_page=30000&date=1960:{HOY.year}")
     j = r.json()
@@ -245,7 +260,7 @@ def main():
     def bajar(t):
         id_, fuente, cod = t
         try:
-            return id_, (fred(cod) if fuente == "fred" else ecb(cod)), None
+            return id_, {"fred": fred, "ecb": ecb, "eurostat": eurostat}[fuente](cod), None
         except Exception as ex:  # noqa: BLE001
             return id_, None, str(ex)[:200]
 
@@ -400,12 +415,12 @@ def derivadas(S_, meta, out):
     # Liquidez neta de la Fed = activos totales − TGA − ON RRP (miles de millones $)
     if all(k in S_ for k in ("WALCL", "WTREGEN", "RRPONTSYD")):
         w = S_["WALCL"] / 1000
-        tga = S_["WTREGEN"].reindex(w.index, method="ffill")
+        tga = S_["WTREGEN"].reindex(w.index, method="ffill") / 1000
         rrp = S_["RRPONTSYD"].reindex(S_["RRPONTSYD"].index.union(w.index)).ffill().reindex(w.index).fillna(0)
         rrp = rrp.where(w.index >= S_["RRPONTSYD"].index[0], 0)
         ln = (w - tga - rrp).dropna()
         nueva(S_, meta, out, "calc_liquidez_neta", ln, "Liquidez neta de la Fed (activos − TGA − ON RRP)", "propias",
-              "miles de millones $", 1, "Cálculo propio: WALCL/1000 − WTREGEN − RRPONTSYD (antes de 2003 el RRP se toma 0).")
+              "miles de millones $", 1, "Cálculo propio: WALCL/1000 − WTREGEN/1000 − RRPONTSYD (millones → miles de millones).")
     # M2 EE. UU. + zona euro en dólares
     if all(k in S_ for k in ("M2SL", "EZ_M2", "DEXUSEU")):
         fx = mensual(S_["DEXUSEU"])

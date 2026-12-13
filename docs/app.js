@@ -219,7 +219,7 @@ rutas['grafico'] = async (id) => {
   let modo = m.trans === 'yoy' ? 'yoy' : 'nivel', log = false, rango = 0;
   const fuente = m.fuente === 'fred' ? `<a href="https://fred.stlouisfed.org/series/${m.codigo}" target="_blank" rel="noopener">FRED: ${m.codigo}</a>` :
     m.fuente === 'ecb' ? `<a href="https://data.ecb.europa.eu/data/datasets/${m.codigo.split('/')[0]}/${m.codigo.replace('/', '.')}" target="_blank" rel="noopener">BCE: ${m.codigo}</a>` :
-    m.fuente === 'oecd' ? 'OCDE (CLI, amplitud ajustada)' : 'Cálculo propio';
+    m.fuente === 'oecd' ? 'OCDE (CLI, amplitud ajustada)' : m.fuente === 'eurostat' ? `Eurostat: ${esc(m.codigo)}` : 'Cálculo propio';
   app.innerHTML = `<p class="nota"><a href="#/graficos/${m.cat}">← ${esc(Object.fromEntries(CAT.categorias)[m.cat])}</a></p><h1>${esc(m.nombre)}</h1>
   <p class="sub">${esc(m.unidad)} · ${fecha(m.inicio)} – ${fecha(m.ultima)} · último: <b>${fmt(m.valor, 3)}</b> · Fuente: ${fuente}${m.nota ? '<br>' + esc(m.nota) : ''}</p>
   <div class="controles">
@@ -331,9 +331,10 @@ rutas['sp500'] = async () => {
 rutas['metodologia'] = async () => {
   const p = await json('paneles.json');
   const err = Object.entries(CAT.errores || {});
+  const ver = await json('verificacion.json').catch(() => null);
   app.innerHTML = `<div class="metodo"><h1>Metodología y fuentes</h1>
   <h2>Principios</h2><ul>
-  <li><b>Solo datos públicos y gratuitos</b>, descargados cada día a las 06:00 (hora de Madrid) por GitHub Actions: FRED (Fed de St. Louis), Banco Central Europeo, Banco Mundial, FMI DataMapper, OCDE y los datos de Robert Shiller (Yale).</li>
+  <li><b>Solo datos públicos y gratuitos</b>, descargados cada día a las 06:00 (hora de Madrid) por GitHub Actions: FRED (Fed de St. Louis), Banco Central Europeo, Eurostat, Banco Mundial, FMI DataMapper, OCDE y los datos de Robert Shiller (Yale).</li>
   <li><b>Nada se rellena</b>: si una fuente falla, la serie aparece como "no disponible" y se mantiene el resto.</li>
   <li><b>Métricas propias</b>: diseño, nombre y fórmulas de este observatorio. No reproducen ni pretenden reproducir métricas de terceros (por ejemplo, de Into The Cryptoverse o de Benjamin Cowen).</li>
   <li><b>Historia que crece</b>: además de la historia completa de cada fuente, cada día se guarda una foto de las puntuaciones propias y de los datos nuevos detectados (<a href="data/puntuaciones.csv">puntuaciones.csv</a>).</li></ul>
@@ -348,7 +349,10 @@ rutas['metodologia'] = async () => {
   <li><b>Índice del dólar</b>: se usa el índice amplio de la Reserva Federal (gratuito), no el DXY de ICE.</li></ul>
   <h2>Pendiente</h2><ul><li>Calendario de próximas publicaciones (clave gratuita de FRED).</li><li>Contribuciones por categoría al IPC, recortes de Challenger, M2 global completo (China, Japón), mapa de tipos oficiales, contribución de la IA al PIB e inversión en centros de datos: sin fuente gratuita fiable incorporada todavía.</li></ul>
   <h2>Estado de la última actualización</h2><p>${CAT.actualizado} · ${CAT.series.filter(s => s.ok).length} series correctas · ${err.length} incidencias.</p>
-  ${err.length ? `<table><tbody>${err.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="nota">${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+  ${err.length ? `<table><tbody>${err.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="nota">${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}
+  <h2>Control de calidad independiente</h2>
+  <p>Cada día, un segundo programa que no comparte código con el de descarga vuelve a bajar una muestra de series de la fuente, recalcula a mano las cifras derivadas clave y las compara con lo publicado.</p>
+  ${ver ? `<p><b>${ver.correctas}/${ver.total}</b> comprobaciones correctas · ${esc(ver.fecha)}</p><table><tbody>${ver.comprobaciones.map(c => `<tr><td>${c.ok ? '<span class="etiqueta bajo">✓ correcto</span>' : '<span class="etiqueta alto">✗ revisar</span>'}</td><td>${esc(c.comprobacion)}</td><td class="nota">${esc(c.detalle)}</td></tr>`).join('')}</tbody></table>` : '<p class="nota">Sin informe de verificación en esta actualización.</p>'}</div>`;
 };
 
 /* ---------- enrutador ---------- */

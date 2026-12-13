@@ -60,6 +60,7 @@ jobs:
           pip install -r herramientas/requisitos.txt
           rm -rf sitio && cp -r docs sitio
           python herramientas/actualizar.py --salida sitio/data --historico historico
+          python herramientas/verificar.py --datos sitio/data || echo "verificación con incidencias"
 
       - name: Guardar histórico propio
         if: steps.hora.outputs.seguir == 'si'
