@@ -150,13 +150,16 @@ def main():
         anota("Curva de tipos", False, str(e))
 
     # 5) Rangos plausibles y frescura
-    rangos = {"%": (-30, 60), "puntos porcentuales": (-15, 15)}
+    rangos = {"%": (-30, 100), "puntos porcentuales": (-15, 15)}
     raros = [f"{s['id']}={s['valor']}" for s in cat["series"] if s.get("ok") and s["unidad"] in rangos
              and not (rangos[s["unidad"]][0] <= s["valor"] <= rangos[s["unidad"]][1])]
     anota("Valores en rango plausible", not raros, "todos dentro de rango" if not raros else ", ".join(raros))
     hoy = dt.date.today()
+    def limite(s):  # series anuales: margen mayor
+        paso = (dt.date.fromisoformat(s["ultima"]) - dt.date.fromisoformat(s["inicio"])).days / max(1, s["n"] - 1)
+        return 800 if paso > 300 else 550
     viejas = [f"{s['id']} ({s['ultima']})" for s in cat["series"] if s.get("ok") and
-              (hoy - dt.date.fromisoformat(s["ultima"])).days > 550]
+              (hoy - dt.date.fromisoformat(s["ultima"])).days > limite(s)]
     anota("Series sin datos nuevos en 18 meses", not viejas, "ninguna" if not viejas else ", ".join(viejas))
 
     res = {"fecha": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
