@@ -237,27 +237,40 @@ def main():
     series = {}
     meta = []
     lista = SERIES[:12] if a.rapido else SERIES
-    for e in lista:
+    # FRED tarda ~10 s por serie: descarga en paralelo moderado (6 a la vez)
+    from concurrent.futures import ThreadPoolExecutor
+    trabajos = [(e["id"], e["fuente"], e["codigo"]) for e in lista]
+    trabajos += [(f"EST_{st}", "fred", f"{st}UR") for st in ([] if a.rapido else ESTADOS)]
+
+    def bajar(t):
+        id_, fuente, cod = t
         try:
-            s = fred(e["codigo"]) if e["fuente"] == "fred" else ecb(e["codigo"])
-            series[e["id"]] = s
-            guardar(f"{out}/series/{e['id']}.json", a_lista(s))
-            meta.append({**e, "ok": True, "n": len(s), "inicio": f(s.index[0]), "ultima": f(s.index[-1]),
-                         "valor": r(s.iloc[-1], 4)})
+            return id_, (fred(cod) if fuente == "fred" else ecb(cod)), None
         except Exception as ex:  # noqa: BLE001
-            ERRORES[e["id"]] = str(ex)[:200]
-            meta.append({**e, "ok": False, "error": str(ex)[:200]})
-        time.sleep(0.4)
-        print(("OK " if e["id"] in series else "ERR"), e["id"], flush=True)
+            return id_, None, str(ex)[:200]
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        bajadas = {i: (s_, err) for i, s_, err in pool.map(bajar, trabajos)}
+    for e in lista:
+        s_, err = bajadas[e["id"]]
+        if s_ is not None:
+            series[e["id"]] = s_
+            guardar(f"{out}/series/{e['id']}.json", a_lista(s_))
+            meta.append({**e, "ok": True, "n": len(s_), "inicio": f(s_.index[0]), "ultima": f(s_.index[-1]),
+                         "valor": r(s_.iloc[-1], 4)})
+        else:
+            ERRORES[e["id"]] = err
+            meta.append({**e, "ok": False, "error": err})
+        print(("OK " if s_ is not None else "ERR"), e["id"], err or "", flush=True)
 
     # ---- paro por estado
     estados = {}
     for st in ([] if a.rapido else ESTADOS):
-        try:
-            estados[st] = fred(f"{st}UR")
-        except Exception as ex:  # noqa: BLE001
-            ERRORES[f"{st}UR"] = str(ex)[:200]
-        time.sleep(0.4)
+        s_, err = bajadas[f"EST_{st}"]
+        if s_ is not None:
+            estados[st] = s_
+        else:
+            ERRORES[f"{st}UR"] = err
     if estados:
         df = pd.DataFrame(estados).dropna(how="all")
         guardar(f"{out}/mapas/eeuu_paro.json", {
