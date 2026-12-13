@@ -30,7 +30,7 @@ ERRORES = {}
 HOY = dt.datetime.now(ZoneInfo("Europe/Madrid"))
 
 
-def get(url, intentos=4, timeout=60, **kw):
+def get(url, intentos=3, timeout=45, **kw):
     ultimo = None
     for i in range(intentos):
         try:

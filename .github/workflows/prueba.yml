@@ -10,12 +10,18 @@ permissions:
 jobs:
   prueba:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -r herramientas/requisitos.txt
+      - name: Diagnóstico de fuentes (tiempos)
+        run: |
+          mkdir -p salida
+          for u in "https://fred.stlouisfed.org/graph/fredgraph.csv?id=UNRATE" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10" "https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata" "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.MKTP.KD.ZG?format=json&per_page=100" "https://www.imf.org/external/datamapper/api/v1/GGXWDG_NGDP" "https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,/USA.M.LI...AA...H?startPeriod=2024-01&format=csvfile" "https://shillerdata.com/" "http://www.econ.yale.edu/~shiller/data/ie_data.xls"; do
+            curl -sSL -o /dev/null -A "observatorio-jj/1.0" --max-time 40 -w "%{http_code} %{time_total}s $u\n" "$u" || echo "FALLO $u"
+          done | tee salida/diagnostico.txt
       - run: python herramientas/actualizar.py --salida salida/data --historico salida/historico | tee salida/registro.txt
       - name: Publicar en prueba-datos
         run: |
