@@ -1,7 +1,7 @@
 """Control de calidad independiente (otro "departamento").
 
 No reutiliza el código de actualizar.py: vuelve a descargar una muestra de series por
-otra vía (urllib + csv, sin pandas), recalcula a mano las cifras derivadas clave y las
+otra vía (csv a mano, sin pandas), recalcula a mano las cifras derivadas clave y las
 compara con lo publicado en sitio/data. Escribe data/verificacion.json; la web lo muestra.
 Uso: python herramientas/verificar.py --datos sitio/data
 """
@@ -11,15 +11,15 @@ import datetime as dt
 import io
 import json
 import random
-import urllib.request
+import requests
 
 UA = {"User-Agent": "observatorio-jj-verificador/1.0"}
 
 
 def bajar(url):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read().decode("utf-8")
+    r = requests.get(url, headers=UA, timeout=60)
+    r.raise_for_status()
+    return r.text
 
 
 def fred_csv(cod, extra=""):

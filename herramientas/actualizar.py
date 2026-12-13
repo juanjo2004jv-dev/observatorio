@@ -134,52 +134,60 @@ def oecd_cli():
 
 
 def shiller():
-    urls = ["http://www.econ.yale.edu/~shiller/data/ie_data.xls"]
+    urls = []
     try:
         h = get("https://shillerdata.com/", timeout=60).text
-        urls = list(dict.fromkeys(re.findall(r'https?://[^"\']+ie_data\.xls[^"\']*', h))) + urls
+        for u in re.findall(r'(?:https?:)?//[^"\'\s]+?ie_data\.xls[^"\'\s]*', h):
+            urls.append(("https:" + u if u.startswith("//") else u).replace("&amp;", "&"))
     except Exception:  # noqa: BLE001
         pass
-    ultimo = None
+    urls = list(dict.fromkeys(urls)) + ["http://www.econ.yale.edu/~shiller/data/ie_data.xls"]
+    raw, ultimo, origen = None, None, None
     for u in urls:
         try:
-            r = get(u.replace("&amp;", "&"), timeout=120)
-            raw = pd.read_excel(io.BytesIO(r.content), sheet_name="Data", header=None)
+            raw = pd.read_excel(io.BytesIO(get(u, timeout=120).content), sheet_name="Data", header=None)
+            origen = u
             break
         except Exception as e:  # noqa: BLE001
             ultimo = e
-    else:
+    if raw is None:
         raise RuntimeError(f"Shiller no disponible: {ultimo}")
-    fila = next(i for i in range(15) if raw.iloc[i].astype(str).str.strip().eq("CAPE").any())
-    cab = [str(c).strip() for c in raw.iloc[fila]]
-    datos = raw.iloc[fila + 1:].copy()
-    datos.columns = range(len(cab))
-
-    def col(nombre, n=0):
-        idx = [i for i, c in enumerate(cab) if c == nombre]
-        return idx[n]
-
-    fecha = pd.to_numeric(datos[col("Date")], errors="coerce")
-    ok = fecha.notna()
+    col0 = pd.to_numeric(raw[0], errors="coerce")
+    primera = int(col0[(col0 > 1800) & (col0 < 2200)].index[0])
+    cab = [" ".join(str(x).strip() for x in raw.iloc[:primera, c] if str(x).strip() not in ("", "nan")) for c in raw.columns]
+    print("Shiller:", origen, "| cabeceras:", [f"{i}:{c}" for i, c in enumerate(cab) if c][:24], flush=True)
+    datos = raw.iloc[primera:]
+    fecha = pd.to_numeric(datos[0], errors="coerce")
+    ok = fecha.notna() & (fecha > 1800)
     datos, fecha = datos[ok], fecha[ok]
     anyo = fecha.astype(int)
     mes = ((fecha - anyo) * 100).round().astype(int).clip(1, 12)
     idx = pd.to_datetime(dict(year=anyo, month=mes, day=1))
+
+    def busca(cond):
+        for i, c in enumerate(cab):
+            t = c.lower().split()
+            if i > 0 and cond(c.lower(), t):
+                return i
+        return None
+    cols = {
+        "P": busca(lambda c, t: t[-1:] == ["p"]),
+        "D": busca(lambda c, t: t[-1:] == ["d"]),
+        "E": busca(lambda c, t: t[-1:] == ["e"]),
+        "CPI": busca(lambda c, t: "cpi" in t),
+        "GS10": busca(lambda c, t: "gs10" in c),
+        "RealP": busca(lambda c, t: "real" in t and "price" in t and "total" not in c and "tr" not in t and "return" not in c),
+        "CAPE": busca(lambda c, t: "cape" in c and "tr" not in t and "total" not in c and "excess" not in c and "yield" not in c),
+        "TR_CAPE": busca(lambda c, t: "cape" in c and ("tr" in t or "total" in c) and "excess" not in c and "yield" not in c),
+        "ECY": busca(lambda c, t: "excess" in c and "yield" in c),
+    }
+    print("Shiller columnas:", cols, flush=True)
     out = {}
-    for clave, nombre, n in [("P", "P", 0), ("D", "D", 0), ("E", "E", 0), ("CPI", "CPI", 0), ("GS10", "Rate GS10", 0),
-                             ("RealP", "Price", 0), ("CAPE", "CAPE", 0)]:
-        try:
-            c = col(nombre, n)
-        except IndexError:
-            continue
-        out[clave] = pd.Series(pd.to_numeric(datos[c], errors="coerce").values, index=idx)
-    # columnas con nombres repetidos o variables: buscar por texto
-    for clave, patron in [("TR_CAPE", r"^TR CAPE$"), ("ECY", r"^Excess CAPE Yield$"), ("RealTR", r"^Price$")]:
-        idxs = [i for i, c in enumerate(cab) if re.match(patron, c)]
-        if idxs:
-            i = idxs[-1] if clave == "RealTR" else idxs[0]
-            out[clave] = pd.Series(pd.to_numeric(datos[i], errors="coerce").values, index=idx)
-    return {k: v.dropna() for k, v in out.items()}
+    for k, c in cols.items():
+        if c is not None:
+            out[k] = pd.Series(pd.to_numeric(datos[c], errors="coerce").values, index=idx).dropna()
+    out["_origen"] = origen
+    return out
 
 
 # ---------------------------------------------------------------- utilidades
@@ -517,7 +525,7 @@ def tablas_macro(S_):
 
 
 def sp500(sh, S_, meta, out):
-    t = {}
+    t = {"sp_fuente": sh.pop("_origen", None)}
     P, D, E = sh.get("P"), sh.get("D"), sh.get("E")
     def add(id_, s, nom, uni, dec=3, nota="Datos de Robert Shiller (Yale), mensuales.", trans="nivel"):
         nueva(S_, meta, out, id_, s, nom, "sp500", uni, dec, nota, trans)
